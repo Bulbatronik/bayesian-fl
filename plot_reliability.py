@@ -137,7 +137,7 @@ experiment_names = ['exp1_train_d1/',
                     'exp3_retrain_each_day_with_prior/']
 
 # Which experiment to use
-experiment = experiment_names[0]
+experiment = experiment_names[1]
 train_day = 0
 test_day = 0
 
@@ -175,5 +175,8 @@ probabilities = tf.nn.softmax(logits, axis=2).numpy()
 mean_logits = np.mean(probabilities, axis=0) # (1500, 10) -> (num_examples, num_classes)
 
 # Plot reliability diagram
-plot_reliability_diagram(mean_logits, labels[0])
+save_path = base_path + template.format(lr_, iter_, num_clients_, sigma_) + \
+    experiment + f'run_{run_}/' + train_test.format(train_day, test_day)
+
+plot_reliability_diagram(mean_logits, labels[0], name=save_path + 'reliability_diagram.png')
 
