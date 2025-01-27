@@ -17,7 +17,7 @@ conda info --envs
 # Define the script to execute and the arguments
 SCRIPT="main.py" 
 
-NUM_RUNS=3
+NUM_RUNS=1 #3
 
 NUM_TRAIN_TEST_DAYS=3 # Train and evaluate on data on the same day for each of the 3 days
 USE_LAST_POSTERIOR=true # Use the postrior from the previous day as the prior for the current day
@@ -26,9 +26,9 @@ EXPERIMENT_NAME="exp3_retrain_each_day_with_prior"
 
 # Define the hyperparameters
 LR=0.0001
-ITERATIONS=800
+ITERATIONS=3 #800
 NUM_CLIENTS=10
-BURN_IN=700
+BURN_IN=1 #700
 NUM_EXAMPLES=50
 SIGMA=1
 BATCH_SIZE=100

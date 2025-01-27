@@ -17,19 +17,19 @@ conda info --envs
 # Define the script to execute and the arguments
 SCRIPT="main.py" 
 
-NUM_RUNS=3 # Number of simulation runs
+NUM_RUNS=3 #3 # Number of simulation runs
 
 TRAIN_DAY=0 # Train only with data from the first day
-NUM_TEST_DAYS=3 # Evaluate on data from the each of the 3 days (separately)
+TEST_DAY=0 # Evaluate on data from the each of the 3 days
 USE_LAST_PRSTERIOR=False
 
 EXPERIMENT_NAME="exp1_train_d1"
 
 # Define the hyperparameters
 LR=0.0001
-ITERATIONS=800
+ITERATIONS=500
 NUM_CLIENTS=10
-BURN_IN=700
+BURN_IN=100
 NUM_EXAMPLES=50
 SIGMA=1
 BATCH_SIZE=100
@@ -40,11 +40,10 @@ echo "Running Python script: $SCRIPT"
 # Loop over the number of runs
 for ((i=0; i<$NUM_RUNS; i++)); do
   # Loop over the number of test days
-  for ((j=0; j<$NUM_TEST_DAYS; j++)); do
     python "$SCRIPT" \
       -run $i \
       -train_day $TRAIN_DAY \
-      -test_day $j \
+      -test_day $TEST_DAY \
       -experiment_name $EXPERIMENT_NAME \
       -use_last_posterior "$USE_LAST_POSTERIOR" \
       -num_clients $NUM_CLIENTS \
@@ -55,8 +54,6 @@ for ((i=0; i<$NUM_RUNS; i++)); do
       -lr $LR \
       -batch_size $BATCH_SIZE
 
-    echo "Run $i completed for test day $j"
-  done
 done
 
 

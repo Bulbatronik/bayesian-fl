@@ -167,12 +167,12 @@ for file_name in file_names:
 
 # Convert to numpy arrays
 logits = np.array(logits) # (num_samples_from_SGLD, num_examples, num_classes)
-labels = np.array(labels) #  (num_samples_from_SGLD, num_examples)
+labels = np.array(labels) # (num_samples_from_SGLD, num_examples)
 
 # Apply softmax to logits
 probabilities = tf.nn.softmax(logits, axis=2).numpy()
 
-mean_logits = np.mean(probabilities, axis=0) # (1500, 10) -> (num_examples, num_classes)
+mean_logits = np.mean(probabilities, axis=0) # (num_examples, num_classes)
 
 # Plot reliability diagram
 save_path = base_path + template.format(lr_, iter_, num_clients_, sigma_) + \
