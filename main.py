@@ -15,20 +15,21 @@ import tensorflow as tf
 from tensorflow.keras.initializers import GlorotUniform  # GlorotNormal
 
 from dataset import RadarData
-from models import conv_net
+from models import le_net_small, le_net_large, con_model_radar
 
 
 # Parser
 parser = argparse.ArgumentParser()
 parser.add_argument('-run', default=0, help='num_run', type=int)
 
-parser.add_argument('-train_day', default=0, help='day to train', type=int)
-parser.add_argument('-test_day', default=0, help='day to test', type=int)
-parser.add_argument('-experiment_name', default='test_experiment', help='' ,type=str)
+parser.add_argument('-train_day', default=1, help='day to train', type=int)
+parser.add_argument('-test_day', default=0, help='day to test', type=int) # TODO: Remove this
+parser.add_argument('-experiment_name', default='exp2_retrain_each_day', help='' ,type=str)
 parser.add_argument('-use_last_posterior', default=False, help='use the last posterior as prior', type=bool)
 
 parser.add_argument('-num_clients', default=10, help="number of clients", type=int)
 parser.add_argument('-num_examples', default=50, help="number of examples per device", type=int)
+parser.add_argument('-num_test_examples', default=1000, help="number of examples for testing", type=int)
 
 parser.add_argument('-sigma', default=1, help='sets sigma of prior', type=float)
 parser.add_argument('-iterations', default=5, help="number of epochs", type=int)
@@ -42,7 +43,7 @@ args = parser.parse_args()
 # Save metrics and losses
 #SAVE_PATH = Path(f'results/bayesian-lr-{args.lr}-iter-{args.iterations}-num_clients-{args.num_clients}-sigma-{args.sigma}') / \
 #                     args.experiment_name / f'run_{args.run}' / f'train_day_{args.train_day}-test_day_{args.test_day}'
-SAVE_PATH = Path(f'results/bayesian-lr-{args.lr}-iter-{args.iterations}-num_clients-{args.num_clients}-sigma-{args.sigma}') / \
+SAVE_PATH = Path(f'results/bayesian-lr-{args.lr}-iter-{args.iterations}-burn_in-{args.burn_in}-num_clients-{args.num_clients}-sigma-{args.sigma}') / \
                      args.experiment_name / f'run_{args.run}'
 
 os.makedirs(SAVE_PATH, exist_ok=True)
@@ -50,6 +51,11 @@ os.makedirs(SAVE_PATH, exist_ok=True)
 
 # Set up logger
 LOG_FILE = SAVE_PATH  / "federated_training.log"
+
+# Delete the log file if it exists
+#if os.path.exists(LOG_FILE):
+#    os.remove(LOG_FILE)
+
 logging.basicConfig(
     filename=LOG_FILE,
     format='%(asctime)s - %(levelname)s - %(message)s',
@@ -97,12 +103,12 @@ def load_priors(model, current_day, use_last_posterior=False):
         #load_prior_path = SAVE_PATH.parent / f'train_day_{load_day}-test_day_{load_day}' / 'models' / 'prior'
         load_prior_path = SAVE_PATH / f'models_train_day_{load_day}/prior'
         model_mean = tf.keras.models.load_model(load_prior_path / 'model_mean.h5')
-        #model_std = tf.keras.models.load_model(load_prior_path / 'model_std.h5')
+        model_std = tf.keras.models.load_model(load_prior_path / 'model_std.h5')
 
         mu = [weight.numpy() for weight in model_mean.trainable_variables if 'normalization' not in weight.name]
-        std = [tf.ones_like(weight.numpy()) * args.sigma for weight in model.trainable_variables if 'normalization' not in weight.name]
-        #std = [weight.numpy() for weight in model_std.trainable_variables if 'normalization' not in weight.name]
-        print('Using the last posterior as prior')
+        #std = [tf.ones_like(weight.numpy()) * (0.1*args.sigma) for weight in model.trainable_variables if 'normalization' not in weight.name]
+        std = [weight.numpy() for weight in model_std.trainable_variables if 'normalization' not in weight.name]
+        #print('Using the last posterior as prior')
 
     else:
         #print('Using N(0, sigma**2) as prior')
@@ -151,9 +157,6 @@ def compute_prior(model):
             architecture_std.trainable_variables[id].assign(deepcopy(model_std[cont]))
             cont += 1
 
-    #architecture_mean.save(f'{SAVE_PATH}/models/prior/model_mean.h5')
-    #architecture_std.save(f'{SAVE_PATH}/models/prior/model_std.h5')
-
     architecture_mean.save(SAVE_PATH / f'models_train_day_{args.train_day}/prior/model_mean.h5')
     architecture_std.save(SAVE_PATH / f'models_train_day_{args.train_day}/prior/model_std.h5')
     
@@ -169,7 +172,8 @@ def train_step(x, y, model, loss_fn, optimizer, train_acc_metric, prior, num_exa
         cont = 0
         for weight in model.trainable_variables:
             if 'normalization' not in weight.name:
-                loss_prior += 1/(2 * args.num_clients) * tf.reduce_sum(tf.square((weight - prior[0][cont]) / prior[1][cont]))
+                mu_param, std_param = prior[0][cont], prior[1][cont]
+                loss_prior += 1/(2 * args.num_clients) * tf.reduce_sum(tf.square((weight - mu_param) / std_param))
                 cont += 1
 
         loss_value += loss_prior
@@ -200,8 +204,8 @@ def federated_process():
     metric_train = tf.keras.metrics.SparseCategoricalAccuracy()
 
     # Create training datasets
-    dataset = RadarData(args.num_clients, train_day=args.train_day)#, test_day=args.test_day) # TODO: ADD DAYS
-    dataset.set_test_days(args.experiment_name, args.train_day) # exp1 -> 0, 1, 2; exp2 -> train_day; exp3 -> train_day
+    dataset = RadarData(args.num_clients, train_day=args.train_day)
+    dataset.set_test_days(args.experiment_name, args.train_day, args.num_test_examples) # exp1 -> 0, 1, 2; exp2 -> train_day; exp3 -> train_day
 
     assert args.num_clients * args.num_examples <= dataset.total_samples, 'Not enough samples for the number of devices and examples'
     dataset.split_train_data(args.num_examples, args.num_clients)
@@ -220,11 +224,10 @@ def federated_process():
         val_dataset = val_dataset.batch(args.batch_size)
         val_datasets[day] = val_dataset
 
-    #val_dataset = tf.data.Dataset.from_tensor_slices((dataset.x_val, dataset.y_val))
-    #val_dataset = val_dataset.batch(args.batch_size)
-
     # Create models for devices and PS
-    ps_model = conv_net(dev, input_size=dataset.input_size, num_outputs=dataset.num_classes)
+    #ps_model = le_net_small(input_size=dataset.input_size, num_outputs=dataset.num_classes)
+    ps_model = le_net_large(input_size=dataset.input_size, num_outputs=dataset.num_classes)
+    #ps_model = con_model_radar(input_size=dataset.input_size, num_outputs=dataset.num_classes)
 
     # Initialize model weight with normal distribution with a fixed seed
     initializer = GlorotUniform(seed=args.run)
@@ -240,6 +243,7 @@ def federated_process():
         #model = deepcopy(ps_model)
         device_models.append(deepcopy(ps_model))
 
+    #logger.info(device_models[0].summary())
     device_models[0].summary()
     
     optimizers = []
@@ -254,34 +258,32 @@ def federated_process():
         
         # Train each client for one epoch
         avg_loss, avg_acc = 0, 0
-        cont_batch = 0
+        
         for dev in range(args.num_clients):
-            #avg_loss_client, avg_acc_client = 0, 0
+            cont_batch = 0
+            device_loss, device_acc = 0, 0
 
-            #num_batches = len(train_datasets[dev])
             for x_batch_train, y_batch_train in train_datasets[dev]: # Make several training steps (num_samples/batch_size)
                 curr_loss, _ = train_step(x_batch_train, y_batch_train, device_models[dev], loss, optimizers[dev],
                                           metric_train, prior, args.num_examples)
             
-
-                avg_loss += curr_loss.numpy()
-                avg_acc += metric_train.result()
+                device_loss += curr_loss.numpy()
+                device_acc += metric_train.result().numpy()
                 cont_batch += 1
 
-        avg_loss /= cont_batch
-        avg_acc /= cont_batch
-        """ avg_loss_client += curr_loss.numpy()
-                avg_acc_client += metric_train.result()
-            
-            avg_loss_client /= num_batches
-            avg_acc_client /= num_batches
+                metric_train.reset_state()
 
-            avg_loss += avg_loss_client
-            avg_acc += avg_acc_client
-        
+            device_loss /= cont_batch
+            device_acc /= cont_batch
+
+            logger.info(f"Device {dev} - Iteration {idx + 1}/{args.iterations} - Train Loss: {device_loss:.4f} - Train Accuracy: {device_acc:.4f}")
+            avg_loss += device_loss
+            avg_acc += device_acc
+
         avg_loss /= args.num_clients
         avg_acc /= args.num_clients
-        """
+        
+        logger.info(f"Iteration {idx + 1}/{args.iterations} - Train Loss: {avg_loss:.4f} - Train Accuracy: {avg_acc:.4f}")
         
             
         # PS aggregation
@@ -304,7 +306,17 @@ def federated_process():
                     device_models[dev].trainable_variables[id].assign(deepcopy(weight))
                     cont += 1
 
-        logger.info(f"Iteration {idx + 1}/{args.iterations} - Loss: {avg_loss:.4f} - Accuracy: {avg_acc:.4f}")
+        
+        # Evaluate on validation set
+        for day, data in val_datasets.items():
+            print('Validation day:', day)
+            val_acc_metric = tf.keras.metrics.SparseCategoricalAccuracy()
+            for x_val_batch, y_val_batch in data:
+                logits = ps_model(x_val_batch, training=False)
+                val_acc_metric.update_state(y_val_batch, logits)
+            val_acc = val_acc_metric.result().numpy()
+            logger.info(f"Iteration {idx + 1}/{args.iterations} - Validation Accuracy Day {day}: {val_acc:.4f}")
+
 
         # Save models for ECE computation (all models after mini-batch)
         if idx > args.burn_in:
@@ -319,28 +331,21 @@ def federated_process():
                 logits = []
                 labels = []
                 # Save logitts for ECE computation
-                #logits = np.zeros((len(data[1]), dataset.num_classes), dtype=np.float32)
-                #labels = np.zeros((len(data[1]),), dtype=np.int32)
                 
                 #cont_data = 0
-                for _, (x_val_batch, y_val_batch) in enumerate(val_dataset):
+                for _, (x_val_batch, y_val_batch) in enumerate(data):
                     curr_logits = device_models[dev](x_val_batch, training=False).numpy()
-                    logits.append(curr_logits)
-                    labels.append(y_val_batch.numpy())
-                    #logits[cont_data:cont_data+curr_logits.shape[0], :] = curr_logits
-                    #labels[cont_data:cont_data+curr_logits.shape[0]] = y_val_batch.numpy()
-                    #cont_data += curr_logits.shape[0]
-                logits = np.concatenate(logits, axis=0)
-                labels = np.concatenate(labels, axis=0)
+                    logits.extend(curr_logits)
+                    labels.extend(y_val_batch.numpy())
+                logits = np.array(logits)
+                labels = np.array(labels)
+                print('Day:', day, 'Logits:', logits.shape, 'Labels:', labels.shape)
                 
-                #logits = np.array(logits)
-                #labels = np.array(labels)
                 
                 with open(SAVE_PATH / f'softmax_outputs/logits_{idx}_test_day_{day}.json', 'w') as f:
                     json.dump({'logits': logits.tolist(), 'labels': labels.tolist()}, f)
 
             # Save PS model
-            # ps_model.save(SAVE_PATH / f'models/model_{idx}.h5')
             ps_model.save(SAVE_PATH / f'models_train_day_{args.train_day}/model_{idx}.h5')
             
 
@@ -351,43 +356,6 @@ def federated_process():
         compute_prior(ps_model)
         logger.info("Prior computed and saved")
     
-    """
-    model_files = [name for name in os.listdir(SAVE_PATH / 'models') 
-                   if ('std' not in name and 'mean' not in name) and name.endswith('.h5')]
-    
-    # Store the mean and standard deviation for each weight
-    architecture_mean = deepcopy(ps_model) # Where you will save
-    model_mean = [np.zeros_like(weight.numpy()) for weight in architecture_mean.trainable_variables 
-                  if 'normalization' not in weight.name] # What you will save
-    
-    
-    architecture_std = deepcopy(ps_model) # Where you will save
-    model_std = [np.zeros_like(weight.numpy()) for weight in architecture_std.trainable_variables 
-                 if 'normalization' not in weight.name] # What you will save
-    
-    # Compute mean and standard deviation for each weight based on the saved models
-    for model_file in model_files:
-        model = tf.keras.models.load_model(os.path.join(SAVE_PATH / 'models', model_file))
-        for id, weight in enumerate(model.trainable_variables):
-            if 'normalization' not in weight.name:
-                model_mean[id] += weight.numpy()
-                model_std[id] += weight.numpy()**2
-
-    for id, weight in enumerate(model_mean):
-        model_mean[id] /= len(model_files)
-        model_std[id] = np.sqrt(model_std[id] / len(model_files) - model_mean[id]**2)
-
-    # Save the mean and standard deviation for each weight
-    cont = 0
-    for id, weight in enumerate(architecture_mean.trainable_variables):
-        if 'normalization' not in weight.name:
-            architecture_mean.trainable_variables[id].assign(deepcopy(model_mean[cont]))
-            architecture_std.trainable_variables[id].assign(deepcopy(model_std[cont]))
-            cont += 1
-
-    architecture_mean.save(f'{SAVE_PATH}/models/prior/model_mean.h5')
-    architecture_std.save(f'{SAVE_PATH}/models/prior/model_std.h5')
-    """
     
     
 

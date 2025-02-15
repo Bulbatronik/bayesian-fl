@@ -1,11 +1,17 @@
+from calendar import c
+from turtle import color
 import tensorflow as tf
 import numpy as np
 import matplotlib.pyplot as plt
-
+from collections import defaultdict
 import json
 import os
 import numpy as np
 
+
+#import matplotlib
+#matplotlib.rc('xtick', labelsize=10) 
+#matplotlib.rc('ytick', labelsize=10)
 
 # Plot reliability diagram
 def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagram.png'):
@@ -60,10 +66,22 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
 
     # Plot reliability diagram
     bar_width = 0.09
-    plt.figure(figsize=(18, 10))
-    plt.bar(bin_midpoints, bin_conf, width=bar_width, label="Mean Confidence", edgecolor='black', alpha=0.7)
-    plt.bar(bin_midpoints, bin_acc, width=bar_width, label="Accuracy", edgecolor='black', alpha=0.5) # aka 'Outputs'
+    #plt.figure(figsize=(18, 10))
+    plt.figure(figsize=(3.54,3.54), dpi=600)
+    #plt.bar(bin_midpoints, bin_conf, width=bar_width, label="Mean Confidence", edgecolor='black', alpha=0.7)
+    #plt.bar(bin_midpoints, bin_acc, width=bar_width, label="Accuracy", edgecolor='black', alpha=0.5) # aka 'Outputs'
     
+    plt.bar(bin_midpoints, 
+            bin_conf, 
+            width=bar_width, 
+            label="Outputs", 
+            edgecolor='black', 
+            alpha=0.7, 
+            color='blue'
+    )
+    #plt.bar(bin_midpoints, bin_acc, width=bar_width, label="Accuracy", edgecolor='black', alpha=0.5) # aka 'Outputs'
+    
+
     # Add filled part for overconfident and underconfident predictions (bars)
 
     # Bars for differences (highlight over/underconfidence)
@@ -72,14 +90,32 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
     under_confident = np.maximum(diff, 0)  # Positive differences
     over_confident = np.minimum(diff, 0)  # Negative differences
 
-    plt.bar(bin_midpoints, over_confident, width=bar_width, label="Overconfident", alpha=0.2, color='red', edgecolor='black', bottom=bin_conf, hatch='//')
-    plt.bar(bin_midpoints, under_confident, width=bar_width, label="Underconfident", alpha=0.2, color='green', edgecolor='black', bottom=bin_conf, hatch='\\\\')
+    #plt.bar(bin_midpoints, over_confident, width=bar_width, label="Overconfident", alpha=0.2, color='red', edgecolor='black', bottom=bin_conf, hatch='//')
+    #plt.bar(bin_midpoints, under_confident, width=bar_width, label="Underconfident", alpha=0.2, color='green', edgecolor='black', bottom=bin_conf, hatch='\\\\')
+
+    plt.bar(bin_midpoints, 
+            under_confident+over_confident, 
+            width=bar_width, 
+            alpha=0.3, 
+            color='red', 
+            edgecolor='red',
+            linewidth=2,
+            bottom=bin_conf, hatch='//',
+            label="Gap"
+    )
+    
 
     print(bin_midpoints)
-    plt.plot([bin_midpoints[0] - bar_width/2, 1], [bin_midpoints[0] - bar_width/2, 1], 'k--', label="Perfectly calibrated", alpha=0.3)
-    plt.xlabel("Confidence")
-    plt.ylabel("Accuracy")
-    plt.title("Reliability Diagram")
+    plt.plot([bin_midpoints[0] - bar_width/2, 1], 
+             [bin_midpoints[0] - bar_width/2, 1], 
+             'k--', 
+             #label="Perfectly calibrated", 
+             alpha=0.3
+    )
+    
+    plt.xlabel("Confidence", fontsize=10)
+    plt.ylabel("Accuracy", fontsize=10)
+    plt.title("Reliability Diagram", fontsize=12)
     plt.xlim(bin_midpoints[0]-0.05, 1)
     plt.ylim(0, 1)
     
@@ -93,11 +129,15 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
     text_y = legend_bbox_in_data_coords[0][1] - 0.01  # Slightly below the legend
     
     # Add ECE and Avg Accuracy as text under the legend position
-    plt.text(text_x, text_y, f"ECE: {ece:.2f}\nAvg acc: {mean_acc:.2f}", 
-            fontsize=12, verticalalignment='top')
+    plt.text(text_x, 
+             text_y, 
+             f"ECE: {ece:.2f}\nAvg acc: {mean_acc:.2f}", 
+            fontsize=10, 
+            verticalalignment='top'
+    )
     
     plt.grid()
-    plt.savefig(name)
+    plt.savefig(name, bbox_inches='tight')
     #plt.show()
 
 
@@ -150,22 +190,28 @@ def plot_confidence_histogram(probabilities, true_labels, name='reliability_diag
 
     # Plot confidence histogram
     bar_width = 0.09
-    plt.figure(figsize=(18, 10))
+    plt.figure(figsize=(3.54,3.54), dpi=600)
     plt.bar(bin_midpoints, bin_samples, width=bar_width, label="Relative Amount of Samples", edgecolor='black', alpha=0.9)
     
     # Add mean confidence as a line
-    plt.axvline(x=mean_conf, color='red', linestyle='--', label="Mean Confidence")
-    plt.axvline(x=mean_acc, color='blue', linestyle='--', label="Mean Accuracy")
+    plt.axvline(x=mean_conf, color='red', linestyle='--')#, label="Mean Confidence")
+    # Add text with the mean confidence
+    plt.text(mean_conf, 0.5, "Avg. confidence",color='red', fontsize=12, rotation=90, verticalalignment='center')
     
-    plt.xlabel("Confidence")
-    plt.ylabel("% of Samples")
-    plt.title("Confidence Histogram")
+    plt.axvline(x=mean_acc, color='blue', linestyle='--')#, label="Mean Accuracy")
+    # Add text with the mean confidence
+    plt.text(mean_acc, 0.5, "Accuracy", color='blue', fontsize=12, rotation=90, verticalalignment='center')
+    
+
+    plt.xlabel("Confidence", fontsize=10)
+    plt.ylabel("% of Samples", fontsize=10)
+    plt.title("Confidence Histogram", fontsize=12)
     plt.xlim(bin_midpoints[0]-0.05, 1)
     plt.ylim(0, 1)
-    plt.legend(loc='upper left') 
+    #plt.legend(loc='upper left') 
     
     plt.grid()
-    plt.savefig(name)
+    plt.savefig(name, bbox_inches='tight')
     #plt.show()
 
 
@@ -173,12 +219,13 @@ def plot_confidence_histogram(probabilities, true_labels, name='reliability_diag
 # Set parameters for the folder
 run_ = 0
 lr_ = 0.0001
-iter_ = 3 #800
+iter_ = 100
+burn_in_ = 40
 num_clients_ = 10
 sigma_ = 1.0
 
 base_path = "/mnt/c/Users/useva/MyFiles/Projects/bayesian-fl/results/"
-template = "bayesian-lr-{}-iter-{}-num_clients-{}-sigma-{}/"
+template = "bayesian-lr-{}-iter-{}-burn_in-{}-num_clients-{}-sigma-{}/"
 
 experiment_names = ['exp1_train_d1/', 
                     'exp2_retrain_each_day/', 
@@ -189,29 +236,61 @@ experiment = experiment_names[0]
 
 
 # Load all json files
-path = base_path + template.format(lr_, iter_, num_clients_, sigma_) + experiment + f'run_{run_}/' + 'softmax_outputs/'
+path = base_path + template.format(lr_, iter_, burn_in_, num_clients_, sigma_) +\
+      experiment + f'run_{run_}/' + 'softmax_outputs/'
 
 if __name__ == '__main__':
 
+    print(experiment)
     # Load all json files
     file_names = os.listdir(path)
-    #print(file_names)
+
+    file_names.sort()
+    
+    file_groups = defaultdict(list)
+    for file_name in file_names:
+        # Extract the ID and day using the naming convention (e.g., 'logits_101_test_day_0')
+        id_part = "_".join(file_name.split("_")[:2])  # e.g., 'logits_101'
+        file_groups[id_part].append(file_name)
+
+
     # Loop over files to get logits and labels
     logits = []
     labels = []
 
-    for file_name in file_names:
-        if file_name.endswith('.json'):
-            with open(f"{path}/{file_name}", 'r') as f:
-                data = json.load(f)
-                logits.append(data['logits'])
-                labels.append(data['labels'])
-                print(len(data['logits']), len(data['labels']))
+    
+    for id_part, files in file_groups.items():
+        # Sort the files by day (assuming 'day_0', 'day_1', ... in the file names)
+        files_sorted = sorted(files, key=lambda x: int(x.split('_')[-1].split('.')[0]))
+
+        # Ensure we process groups of 3 files
+        for i in range(0, len(files_sorted), 3):
+            group = files_sorted[i:i+3]
+            if len(group) < 3:
+                print(f"Skipping incomplete group: {group}")
+                continue  # Skip incomplete groups
+
+            # Step 4: Concatenate logits
+            concatenated_logits = []
+            concatenated_labels = []
+            for file_name in group:
+                with open(f"{path}/{file_name}", 'r') as f:
+                    data = json.load(f)
+                    concatenated_logits.append(data['logits'])
+                    concatenated_labels.append(data['labels'])
+
+            # Combine into a single array of shape (d1+d2+d3, 10)
+            concatenated_logits = np.vstack(concatenated_logits)
+            concatenated_labels = np.hstack(concatenated_labels)
+            logits.append(concatenated_logits)
+            labels.append(concatenated_labels)
+
 
 
     # Convert to numpy arrays
     logits = np.array(logits) # (num_samples_from_SGLD, num_examples, num_classes)
     labels = np.array(labels) # (num_samples_from_SGLD, num_examples)
+    print(logits.shape, labels.shape)
 
     # Apply softmax to logits
     probabilities = tf.nn.softmax(logits, axis=2).numpy()
@@ -219,7 +298,7 @@ if __name__ == '__main__':
     mean_logits = np.mean(probabilities, axis=0) # (num_examples, num_classes)
 
     # Plot reliability diagram
-    save_path = base_path + template.format(lr_, iter_, num_clients_, sigma_) + experiment + f'run_{run_}/' 
+    save_path = base_path + template.format(lr_, iter_, burn_in_, num_clients_, sigma_) + experiment + f'run_{run_}/' 
 
     plot_reliability_diagram(mean_logits, labels[0], name=save_path + 'reliability_diagram.png')
     plot_confidence_histogram(mean_logits, labels[0], name=save_path + 'confidence_histogram.png')

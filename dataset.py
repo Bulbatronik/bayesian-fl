@@ -69,7 +69,7 @@ class RadarData:
         self.devices_labels = device_labels
 
 
-    def set_test_days(self, experiment_name, train_day):
+    def set_test_days(self, experiment_name, train_day, num_test_examples):
         test_days = {}
     
         if experiment_name == 'exp1_train_d1':
@@ -78,16 +78,16 @@ class RadarData:
             for day in range(3):
 
                 test_data = sio.loadmat(os.path.join('data', 'radar', f'testing_data_day_{day}.mat'))
-                x_val = test_data['testing_data'].reshape(-1, 256, 63, 1).astype('float32').clip(0) / 1000.0
-                y_val = np.squeeze(test_data['testing_labels'].astype('int32'))
+                x_val = test_data['testing_data'].reshape(-1, 256, 63, 1).astype('float32').clip(0)[:num_test_examples] / 1000.0
+                y_val = np.squeeze(test_data['testing_labels'].astype('int32'))[:num_test_examples]
                 test_days[day] = (x_val, y_val)
 
         elif experiment_name == 'exp2_retrain_each_day' or experiment_name == 'exp3_retrain_each_day_with_prior':
             print('Setting test days as the same as train day')
 
             test_data = sio.loadmat(os.path.join('data', 'radar', f'testing_data_day_{train_day}.mat'))
-            x_val = test_data['testing_data'].reshape(-1, 256, 63, 1).astype('float32').clip(0) / 1000.0
-            y_val = np.squeeze(test_data['testing_labels'].astype('int32'))
+            x_val = test_data['testing_data'].reshape(-1, 256, 63, 1).astype('float32').clip(0)[:num_test_examples] / 1000.0
+            y_val = np.squeeze(test_data['testing_labels'].astype('int32'))[:num_test_examples]
             test_days[train_day] = (x_val, y_val)
         else:
             raise ValueError('Invalid experiment name')

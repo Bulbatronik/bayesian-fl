@@ -17,7 +17,7 @@ conda info --envs
 # Define the script to execute and the arguments
 SCRIPT="main.py" 
 
-NUM_RUNS=3 #3 # Number of simulation runs
+NUM_RUNS=1 #3 # Number of simulation runs
 
 TRAIN_DAY=0 # Train only with data from the first day
 TEST_DAY=0 # Evaluate on data from the each of the 3 days
@@ -27,9 +27,9 @@ EXPERIMENT_NAME="exp1_train_d1"
 
 # Define the hyperparameters
 LR=0.0001
-ITERATIONS=500
+ITERATIONS=100
 NUM_CLIENTS=10
-BURN_IN=100
+BURN_IN=40
 NUM_EXAMPLES=50
 SIGMA=1
 BATCH_SIZE=100

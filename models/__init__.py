@@ -1,3 +1,3 @@
-from .model import le_net, conv_net
+from .model import le_net_small, le_net_large, con_model_radar
 
-__all__ = ['le_net', 'conv_net']
+__all__ = ['le_net_small', 'le_net_large', 'con_model_radar']
