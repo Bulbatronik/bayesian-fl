@@ -276,7 +276,7 @@ def federated_process():
             device_loss /= cont_batch
             device_acc /= cont_batch
 
-            logger.info(f"Device {dev} - Iteration {idx + 1}/{args.iterations} - Train Loss: {device_loss:.4f} - Train Accuracy: {device_acc:.4f}")
+            #logger.info(f"Device {dev} - Iteration {idx + 1}/{args.iterations} - Train Loss: {device_loss:.4f} - Train Accuracy: {device_acc:.4f}")
             avg_loss += device_loss
             avg_acc += device_acc
 
@@ -307,6 +307,8 @@ def federated_process():
                     cont += 1
 
         
+
+        acc_thr = 0.95
         # Evaluate on validation set
         for day, data in val_datasets.items():
             print('Validation day:', day)
@@ -315,8 +317,11 @@ def federated_process():
                 logits = ps_model(x_val_batch, training=False)
                 val_acc_metric.update_state(y_val_batch, logits)
             val_acc = val_acc_metric.result().numpy()
+            
             logger.info(f"Iteration {idx + 1}/{args.iterations} - Validation Accuracy Day {day}: {val_acc:.4f}")
-
+        
+        #if val_acc > acc_thr:
+        #    logger.info(f"Early stopping at iteration {idx + 1}")
 
         # Save models for ECE computation (all models after mini-batch)
         if idx > args.burn_in:

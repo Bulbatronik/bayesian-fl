@@ -116,7 +116,8 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
     plt.xlabel("Confidence", fontsize=10)
     plt.ylabel("Accuracy", fontsize=10)
     plt.title("Reliability Diagram", fontsize=12)
-    plt.xlim(bin_midpoints[0]-0.05, 1)
+    #plt.xlim(bin_midpoints[0]-0.05, 1) # If we want to ignore the first empty bins
+    plt.xlim(0.1, 1)
     plt.ylim(0, 1)
     
     # Adding legend
@@ -191,22 +192,33 @@ def plot_confidence_histogram(probabilities, true_labels, name='reliability_diag
     # Plot confidence histogram
     bar_width = 0.09
     plt.figure(figsize=(3.54,3.54), dpi=600)
-    plt.bar(bin_midpoints, bin_samples, width=bar_width, label="Relative Amount of Samples", edgecolor='black', alpha=0.9)
-    
+    plt.bar(bin_midpoints, 
+            bin_samples, 
+            width=bar_width, 
+            label="Relative Amount of Samples", 
+            edgecolor='black',
+            alpha=0.7,
+            color='blue'
+    )
+
+
+
+
     # Add mean confidence as a line
-    plt.axvline(x=mean_conf, color='red', linestyle='--')#, label="Mean Confidence")
+    plt.axvline(x=mean_conf, color='blue', linestyle='--')#, label="Mean Confidence")
     # Add text with the mean confidence
-    plt.text(mean_conf, 0.5, "Avg. confidence",color='red', fontsize=12, rotation=90, verticalalignment='center')
+    plt.text(mean_conf, 0.5, "Avg. confidence", color='blue', fontsize=12, rotation=90, verticalalignment='center')
     
-    plt.axvline(x=mean_acc, color='blue', linestyle='--')#, label="Mean Accuracy")
+    plt.axvline(x=mean_acc, color='red', linestyle='--')#, label="Mean Accuracy")
     # Add text with the mean confidence
-    plt.text(mean_acc, 0.5, "Accuracy", color='blue', fontsize=12, rotation=90, verticalalignment='center')
+    plt.text(mean_acc, 0.5, "Accuracy", color='red', fontsize=12, rotation=90, verticalalignment='center')
     
 
     plt.xlabel("Confidence", fontsize=10)
     plt.ylabel("% of Samples", fontsize=10)
     plt.title("Confidence Histogram", fontsize=12)
-    plt.xlim(bin_midpoints[0]-0.05, 1)
+    #plt.xlim(bin_midpoints[0]-0.05, 1)# If we want to ignore the first empty bins
+    plt.xlim(0.1, 1)
     plt.ylim(0, 1)
     #plt.legend(loc='upper left') 
     
@@ -232,7 +244,7 @@ experiment_names = ['exp1_train_d1/',
                     'exp3_retrain_each_day_with_prior/']
 
 # Which experiment to use
-experiment = experiment_names[0]
+experiment = experiment_names[2]
 
 
 # Load all json files
@@ -300,5 +312,5 @@ if __name__ == '__main__':
     # Plot reliability diagram
     save_path = base_path + template.format(lr_, iter_, burn_in_, num_clients_, sigma_) + experiment + f'run_{run_}/' 
 
-    plot_reliability_diagram(mean_logits, labels[0], name=save_path + 'reliability_diagram.png')
-    plot_confidence_histogram(mean_logits, labels[0], name=save_path + 'confidence_histogram.png')
+    plot_reliability_diagram(mean_logits, labels[0], name=save_path + f'reliability_diagram_{experiment[:-1]}.png')
+    plot_confidence_histogram(mean_logits, labels[0], name=save_path + f'confidence_histogram_{experiment[:-1]}.png')
