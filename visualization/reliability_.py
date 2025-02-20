@@ -66,7 +66,6 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
 
     # Plot reliability diagram
     bar_width = 0.09
-    #plt.figure(figsize=(18, 10))
     plt.figure(figsize=(3.54,3.54), dpi=600)
     #plt.bar(bin_midpoints, bin_conf, width=bar_width, label="Mean Confidence", edgecolor='black', alpha=0.7)
     #plt.bar(bin_midpoints, bin_acc, width=bar_width, label="Accuracy", edgecolor='black', alpha=0.5) # aka 'Outputs'
@@ -81,7 +80,6 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
     )
     #plt.bar(bin_midpoints, bin_acc, width=bar_width, label="Accuracy", edgecolor='black', alpha=0.5) # aka 'Outputs'
     
-
     # Add filled part for overconfident and underconfident predictions (bars)
 
     # Bars for differences (highlight over/underconfidence)
@@ -139,8 +137,7 @@ def plot_reliability_diagram(probabilities, true_labels, name='reliability_diagr
     
     plt.grid()
     plt.savefig(name, bbox_inches='tight')
-    #plt.show()
-
+    
 
 # Plot reliability diagram
 def plot_confidence_histogram(probabilities, true_labels, name='reliability_diagram.png'):
@@ -224,8 +221,7 @@ def plot_confidence_histogram(probabilities, true_labels, name='reliability_diag
     
     plt.grid()
     plt.savefig(name, bbox_inches='tight')
-    #plt.show()
-
+    
 
 
 # Set parameters for the folder
@@ -238,16 +234,13 @@ sigma_ = 1.0
 
 base_path = "/mnt/c/Users/useva/MyFiles/Projects/bayesian-fl/results/"
 template = "bayesian-lr-{}-iter-{}-burn_in-{}-num_clients-{}-sigma-{}/"
-
 experiment_names = ['exp1_train_d1/', 
                     'exp2_retrain_each_day/', 
                     'exp3_retrain_each_day_with_prior/']
 
 # Which experiment to use
 experiment = experiment_names[2]
-
-
-# Load all json files
+# Path to the folder with the softmax outputs
 path = base_path + template.format(lr_, iter_, burn_in_, num_clients_, sigma_) +\
       experiment + f'run_{run_}/' + 'softmax_outputs/'
 
@@ -256,7 +249,6 @@ if __name__ == '__main__':
     print(experiment)
     # Load all json files
     file_names = os.listdir(path)
-
     file_names.sort()
     
     file_groups = defaultdict(list)
@@ -265,12 +257,9 @@ if __name__ == '__main__':
         id_part = "_".join(file_name.split("_")[:2])  # e.g., 'logits_101'
         file_groups[id_part].append(file_name)
 
-
     # Loop over files to get logits and labels
-    logits = []
-    labels = []
+    logits, labels = [], []
 
-    
     for id_part, files in file_groups.items():
         # Sort the files by day (assuming 'day_0', 'day_1', ... in the file names)
         files_sorted = sorted(files, key=lambda x: int(x.split('_')[-1].split('.')[0]))
@@ -297,8 +286,6 @@ if __name__ == '__main__':
             logits.append(concatenated_logits)
             labels.append(concatenated_labels)
 
-
-
     # Convert to numpy arrays
     logits = np.array(logits) # (num_samples_from_SGLD, num_examples, num_classes)
     labels = np.array(labels) # (num_samples_from_SGLD, num_examples)
@@ -306,7 +293,6 @@ if __name__ == '__main__':
 
     # Apply softmax to logits
     probabilities = tf.nn.softmax(logits, axis=2).numpy()
-
     mean_logits = np.mean(probabilities, axis=0) # (num_examples, num_classes)
 
     # Plot reliability diagram
