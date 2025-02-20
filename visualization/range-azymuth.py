@@ -16,7 +16,7 @@ args = parser.parse_args()
 
 def visualize_radar_data(data_path, data_type, examples, num_classes=10):
     assert data_path.exists(), "Data path does not exist"
-    os.makedirs("visualizations", exist_ok=True)
+    os.makedirs("results/range-azymuth", exist_ok=True)
 
     # Load all data at once
     all_data = []
@@ -51,12 +51,12 @@ def visualize_radar_data(data_path, data_type, examples, num_classes=10):
 
         # Save the image without the GIF indicator
         plt.suptitle("Radar Data Visualization", fontsize=14, fontweight="bold", y=0.95)
-        output_path = f"visualizations/visualize_{data_type}_{example + 1}.png"
+        output_path = f"results/range-azymuth/visualize_{data_type}_{example + 1}.png"
         plt.savefig(output_path, dpi=150, bbox_inches="tight")
 
         # Add an indicator for the GIF (e.g., "Sample X")
         plt.suptitle(f"Radar Data Visualization (Sample {example + 1})", fontsize=14, fontweight="bold", y=0.95)
-        gif_path = f"visualizations/temp_gif_frame_{example + 1}.png"
+        gif_path = f"results/range-azymuth/temp_gif_frame_{example + 1}.png"
         plt.savefig(gif_path, dpi=150, bbox_inches="tight")
 
         # Add the GIF frame
@@ -67,7 +67,7 @@ def visualize_radar_data(data_path, data_type, examples, num_classes=10):
     plt.close(fig)  # Close the figure to free up memory
 
     # Create GIF
-    gif_path = f"visualizations/{data_type}_visualization.gif"
+    gif_path = f"results/range-azymuth/{data_type}_visualization.gif"
     gif_frames[0].save(
         gif_path,
         save_all=True,
@@ -78,7 +78,7 @@ def visualize_radar_data(data_path, data_type, examples, num_classes=10):
     print(f"GIF created at {gif_path}")
 
     # Clean up temporary files
-    for frame_path in Path("visualizations").glob("temp_gif_frame_*.png"):
+    for frame_path in Path("results/range-azymuth").glob("temp_gif_frame_*.png"):
         frame_path.unlink()
 
 

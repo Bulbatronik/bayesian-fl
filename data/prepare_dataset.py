@@ -43,6 +43,13 @@ def download_and_unzip_gdrive(gdrive_link, output_dir):
 
 def prepare_train():
     for day in DAYS:
+
+        # Swap day 1 and day 2
+        if day == 1:
+            day = 2
+        elif day == 2:
+            day = 1
+        
         x = []
         y = []
 
@@ -66,6 +73,12 @@ def prepare_train():
 
 def prepare_test():
     for day in DAYS:
+        # Swap day 1 and day 2
+        if day == 1:
+            day = 2
+        elif day == 2:
+            day = 1
+            
         file_path = os.path.join(DATA_PATH, f'test_data_range_azimuth_day{day}', f'mmwave_data_test.mat')
         test_data = sio.loadmat(file_path)
 
